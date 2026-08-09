@@ -15,15 +15,15 @@
         {% endfor %}
     {% endif %}
     {% endwith %}
-    <form action="/atualizar/{{ contato[0] }}" method="POST">
+    <form action="/atualizar/{{ contato.id }}" method="POST">
         <div class="mb-3">
-            <input type="text" name="nome" class="form-control" value="{{ contato[1] }}" placeholder="Nome">
+            <input type="text" name="nome" class="form-control" value="{{ contato.nome }}" placeholder="Nome">
         </div>
         <div class="mb-3">
-            <input type="text" name="telefone" class="form-control" value="{{ contato[2] }}" placeholder="Telefone">
+            <input type="text" name="telefone" class="form-control" value="{{ contato.telefone }}" placeholder="Telefone">
         </div>
         <div class="mb-3">
-            <input type="text" name="email" class="form-control" value="{{ contato[3] }}" placeholder="Email">
+            <input type="text" name="email" class="form-control" value="{{ contato.email }}" placeholder="Email">
         </div>
         <button type="submit" class="btn btn-primary">Salvar</button>
         <a href="/" class="btn btn-secondary">Cancelar</a>

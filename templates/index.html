@@ -47,12 +47,12 @@
         <tbody>
         {% for contato in contatos %}
             <tr>
-                <td>{{ contato[1] }}</td>
-                <td>{{ contato[2] }}</td>
-                <td>{{ contato[3] }}</td>
+                <td>{{ contato.nome }}</td>
+                <td>{{ contato.telefone }}</td>
+                <td>{{ contato.email }}</td>
                 <td>
-                    <a href="/editar/{{ contato[0] }}" class="btn btn-sm btn-warning">Editar</a>
-                    <form action="/deletar/{{ contato[0] }}" method="POST" class="d-inline">
+                    <a href="/editar/{{ contato.id }}" class="btn btn-sm btn-warning">Editar</a>
+                    <form action="/deletar/{{ contato.id }}" method="POST" class="d-inline">
                         <button type="submit" class="btn btn-sm btn-danger" onclick="return confirm('Tem certeza?')">Deletar</button>
                     </form>
                 </td>

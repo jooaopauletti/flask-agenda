@@ -1,9 +1,8 @@
 from dotenv import load_dotenv
 import os
-import database
-import sqlite3
 from flask import Flask, render_template, request, redirect, flash, session
 from werkzeug.security import generate_password_hash, check_password_hash
+from models import db, Usuario, Contato
 
 load_dotenv()
 SECRET_KEY = os.getenv('SECRET_KEY')
@@ -11,17 +10,17 @@ DB_NAME = 'agenda.db'
 
 app = Flask(__name__)
 app.secret_key = SECRET_KEY
-database.criar_banco(DB_NAME)
+app.config['SQLALCHEMY_DATABASE_URI'] = f'sqlite:///{DB_NAME}'
+db.init_app(app)
+
+with app.app_context():
+    db.create_all()
 
 @app.route('/')
 def index():
     if 'usuario_id' not in session:
         return redirect('/login')
-    conn = sqlite3.connect(DB_NAME)
-    cursor = conn.cursor()
-    cursor.execute('SELECT * FROM contatos WHERE usuario_id = ?', (session['usuario_id'],))
-    contatos = cursor.fetchall()
-    conn.close()
+    contatos = Contato.query.filter_by(usuario_id=session['usuario_id']).all()
     return render_template('index.html', contatos=contatos)
 
 @app.route('/adicionar', methods=['POST'])
@@ -34,11 +33,9 @@ def adicionar():
     if not nome or not telefone or not email:
         flash('Preencha todos os campos!')
         return redirect('/')  
-    conn = sqlite3.connect(DB_NAME)
-    cursor = conn.cursor()
-    cursor.execute('INSERT INTO contatos (nome, telefone, email, usuario_id) VALUES (?, ?, ?, ?)', (nome, telefone, email, session['usuario_id']))
-    conn.commit()
-    conn.close()
+    novo_contato = Contato(nome=nome, telefone=telefone, email=email, usuario_id=session['usuario_id'])
+    db.session.add(novo_contato)
+    db.session.commit()
     flash('Contato adicionado com sucesso!')
     return redirect('/')
 
@@ -46,22 +43,17 @@ def adicionar():
 def deletar(id):
     if 'usuario_id' not in session:
         return redirect('/login')
-    conn = sqlite3.connect(DB_NAME)
-    cursor = conn.cursor()
-    cursor.execute('DELETE FROM contatos WHERE id = ? AND usuario_id = ?', (id, session['usuario_id']))
-    conn.commit()
-    conn.close()
+    contato = Contato.query.filter_by(id=id, usuario_id=session['usuario_id']).first()
+    if contato:
+        db.session.delete(contato)
+        db.session.commit()
     return redirect('/')
 
 @app.route('/editar/<int:id>', methods=['GET'])
 def editar(id):
     if 'usuario_id' not in session:
         return redirect('/login')
-    conn = sqlite3.connect(DB_NAME)
-    cursor = conn.cursor()
-    cursor.execute('SELECT * FROM contatos WHERE id = ? AND usuario_id = ?', (id, session['usuario_id']))
-    contato = cursor.fetchone()
-    conn.close()
+    contato = Contato.query.filter_by(id=id, usuario_id=session['usuario_id']).first()
     if contato is None:
         return redirect('/')
     return render_template('editar.html', contato=contato)
@@ -76,11 +68,12 @@ def atualizar(id):
     if not nome or not telefone or not email:
         flash('Preencha todos os campos!')
         return redirect('/editar/' + str(id))
-    conn = sqlite3.connect(DB_NAME)
-    cursor = conn.cursor()
-    cursor.execute('UPDATE contatos SET nome=?, telefone=?, email=? WHERE id=? AND usuario_id=?', (nome, telefone, email, id, session['usuario_id']))
-    conn.commit()
-    conn.close()
+    contato = Contato.query.filter_by(id=id, usuario_id=session['usuario_id']).first()
+    if contato:
+        contato.nome = nome
+        contato.telefone = telefone
+        contato.email = email
+        db.session.commit()
     return redirect('/')
 
 @app.route('/cadastro', methods=['GET'])
@@ -98,16 +91,15 @@ def cadastrar():
     
     senha_hash = generate_password_hash(senha)
     
-    conn = sqlite3.connect(DB_NAME)
-    cursor = conn.cursor()
+    novo_usuario = Usuario(login=login, senha=senha_hash)
+    db.session.add(novo_usuario)
+
     try:
-        cursor.execute('INSERT INTO usuarios (login, senha) VALUES (?, ?)', (login, senha_hash))
-        conn.commit()
-    except sqlite3.IntegrityError:
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
         flash('Usuário já cadastrado anteriormente!')
         return redirect('/cadastro')
-    finally:
-        conn.close()
     
     flash('Cadastro realizado com sucesso!')
     return redirect('/login')
@@ -121,14 +113,10 @@ def entrar():
     login = request.form['login'].strip()
     senha = request.form['senha'].strip()
     
-    conn = sqlite3.connect(DB_NAME)
-    cursor = conn.cursor()
-    cursor.execute('SELECT * FROM usuarios WHERE login = ?', (login,))
-    usuario = cursor.fetchone()
-    conn.close()
+    usuario = Usuario.query.filter_by(login=login).first()
     
-    if usuario and check_password_hash(usuario[2], senha):
-        session['usuario_id'] = usuario[0]
+    if usuario and check_password_hash(usuario.senha, senha):
+        session['usuario_id'] = usuario.id
         return redirect('/')
     
     flash('Login ou senha inválidos!')
